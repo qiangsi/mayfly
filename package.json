@@ -1,0 +1,25 @@
+{
+  "name": "mayfly",
+  "version": "0.1.0",
+  "description": "短命凭据经纪层：Agent 拿不到长期密钥，只拿到几分钟后自动失效的句柄",
+  "type": "module",
+  "bin": {
+    "mayfly": "./bin/mayfly.mjs"
+  },
+  "scripts": {
+    "test": "node tests/e2e.mjs",
+    "start": "node bin/mayfly.mjs serve"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skill",
+    "docs",
+    "README.md"
+  ],
+  "license": "MIT",
+  "private": true
+}

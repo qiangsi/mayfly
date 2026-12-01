@@ -1,0 +1,1162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mayfly · 短命凭据经纪层</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#070b10;
+  --panel:#0e151e;
+  --panel2:#121a24;
+  --line:#1d2836;
+  --txt:#e8f0f8;
+  --dim:#7b8a9c;
+  --cyan:#3ee0c4;
+  --amber:#ffbd55;
+  --red:#ff5d6c;
+  --violet:#8f7cff;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(1100px 620px at 18% -8%, rgba(62,224,196,.09) 0%, transparent 62%),
+    radial-gradient(900px 560px at 108% 108%, rgba(143,124,255,.10) 0%, transparent 58%),
+    var(--bg);
+  color:var(--txt);
+  font-family:"Noto Sans SC",-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  display:flex;flex-direction:column;overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+/* ===== 顶栏 ===== */
+header{
+  position:sticky;top:0;z-index:30;
+  display:flex;align-items:center;gap:14px;
+  padding:14px 22px;
+  border-bottom:1px solid var(--line);
+  background:rgba(7,11,16,.72);
+  backdrop-filter:blur(14px);
+}
+.logo{width:38px;height:38px;flex:0 0 auto;animation:hover 5s ease-in-out infinite}
+@keyframes hover{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(-2deg)}}
+.brand h1{font-size:15px;letter-spacing:.28em;font-weight:600}
+.brand h1 em{font-style:normal;color:var(--cyan)}
+.brand p{font-size:11.5px;color:var(--dim);margin-top:3px;letter-spacing:.06em}
+.pill{
+  margin-left:auto;display:inline-flex;align-items:center;gap:7px;
+  font-size:11.5px;color:var(--dim);
+  border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--panel);
+  white-space:nowrap;
+}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+.pill.ok{color:var(--cyan);border-color:rgba(62,224,196,.35)}
+.pill.ok .dot{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.pill.warn{color:var(--amber);border-color:rgba(255,189,85,.3)}
+.pill.warn .dot{background:var(--amber)}
+/* ===== 主区 ===== */
+main{flex:1;min-height:0;padding:0 22px 14px;display:flex;flex-direction:column;gap:10px}
+.caption{
+  min-height:46px;display:flex;align-items:center;justify-content:center;
+  text-align:center;font-size:15.5px;line-height:1.55;color:#c3d2e2;
+  padding:2px 10px;
+}
+#cap{display:inline-block;min-height:1.55em}
+#cap.in{animation:capIn .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes capIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.stage{
+  flex:1;min-height:0;
+  display:grid;grid-template-columns:1fr 328px 1fr;gap:14px;
+}
+.panel{
+  border:1px solid var(--line);border-radius:14px;
+  background:linear-gradient(180deg,var(--panel2),var(--panel));
+  display:flex;flex-direction:column;min-height:0;overflow:hidden;
+  position:relative;
+}
+.panel::after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:14px;
+  background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 34%);
+}
+.p-head{
+  display:flex;align-items:center;gap:9px;
+  padding:11px 14px;border-bottom:1px solid rgba(29,40,54,.85);
+  font-size:11.5px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;
+  flex:0 0 auto;
+}
+.num{
+  width:19px;height:19px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:10.5px;color:var(--cyan);border:1px solid rgba(62,224,196,.3);background:rgba(62,224,196,.07);
+  font-family:var(--mono);
+}
+.p-body{flex:1;min-height:0;overflow:auto;padding:13px 14px}
+/* ===== 终端 ===== */
+.term{
+  background:#05090d;border:1px solid #14202b;border-radius:10px;
+  padding:12px 13px;font-family:var(--mono);font-size:12px;line-height:1.85;
+  min-height:150px;color:#a9bccf;white-space:pre-wrap;word-break:break-word;
+}
+.term .ln{display:block;min-height:1.85em}
+.term .c{color:var(--cyan)}
+.term .d{color:#5f7184}
+.term .w{color:var(--amber)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+.chip{
+  display:inline-flex;align-items:center;gap:7px;
+  border:1px solid var(--line);background:#0b1219;border-radius:8px;
+  padding:6px 9px;font-size:11px;color:var(--dim);font-family:var(--mono);
+}
+.chip b{color:#c9d7e6;font-weight:500}
+.chip.hot{border-color:rgba(62,224,196,.35);background:rgba(62,224,196,.06)}
+.chip.hot b{color:var(--cyan)}
+.chip.bad{border-color:rgba(255,93,108,.35);background:rgba(255,93,108,.07)}
+.chip.bad b{color:var(--red)}
+.p-note{margin-top:12px;font-size:11.5px;line-height:1.65;color:#68788a}
+/* ===== 手机 ===== */
+.phone-wrap{display:flex;align-items:center;justify-content:center;height:100%;padding:8px 0}
+.phone{
+  width:288px;height:min(100%,532px);
+  border-radius:34px;background:#0a0e13;
+  border:1px solid #222c38;
+  box-shadow:0 0 0 7px #0d1218,0 26px 60px -18px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.05);
+  padding:9px;display:flex;flex-direction:column;position:relative;overflow:hidden;
+}
+.phone::before{
+  content:"";position:absolute;top:15px;left:50%;transform:translateX(-50%);
+  width:82px;height:19px;border-radius:999px;background:#000;z-index:5;border:1px solid #191f27;
+}
+.screen{
+  flex:1;border-radius:26px;background:
+    radial-gradient(300px 220px at 50% 0%,rgba(62,224,196,.10),transparent 70%),
+    #080d12;
+  padding:32px 12px 12px;display:flex;flex-direction:column;position:relative;overflow:hidden;
+}
+.screen-top{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:9.5px;color:#5b6b7d;padding:0 4px 8px;letter-spacing:.08em;
+}
+.notif{
+  position:absolute;left:10px;right:10px;top:30px;z-index:6;
+  background:rgba(20,28,38,.96);border:1px solid rgba(62,224,196,.3);
+  border-radius:13px;padding:9px 11px;display:flex;gap:9px;align-items:center;
+  transform:translateY(-130%);transition:transform .45s cubic-bezier(.2,.9,.2,1);
+  box-shadow:0 12px 30px -10px rgba(0,0,0,.8);
+}
+.notif.on{transform:translateY(0)}
+.notif .ni{width:22px;height:22px;border-radius:7px;background:rgba(62,224,196,.14);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.notif span{font-size:10.5px;color:#bfd0e0;line-height:1.4}
+.notif b{color:var(--cyan);font-weight:600}
+.cards{flex:1;min-height:0;position:relative}
+.card{
+  position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:11px;
+  opacity:0;visibility:hidden;transform:scale(.98);transition:opacity .32s,transform .32s,visibility .32s;
+  padding:2px;
+}
+.card.on{opacity:1;visibility:visible;transform:none}
+.card h3{font-size:13.5px;font-weight:600;letter-spacing:.02em}
+.card p{font-size:11.5px;line-height:1.65;color:#93a5b8}
+.kv{display:flex;flex-direction:column;gap:8px;margin:2px 0}
+.kv .row{display:flex;align-items:flex-start;gap:8px;font-size:11px;line-height:1.5}
+.kv .k{color:#65768a;flex:0 0 52px}
+.kv .v{color:#d3e0ee;flex:1;word-break:break-word}
+.kv .v.mono{font-family:var(--mono);font-size:10.5px}
+.human{
+  background:#0c141b;border:1px solid var(--line);border-radius:11px;padding:10px 11px;
+  font-size:11.5px;line-height:1.7;color:#c6d5e5;
+}
+.human b{color:var(--cyan);font-weight:600}
+.btn{
+  appearance:none;border:0;cursor:pointer;
+  border-radius:11px;padding:11px 13px;font-size:12px;font-weight:600;letter-spacing:.02em;
+  font-family:inherit;transition:transform .15s,filter .15s,opacity .2s;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn:active{transform:scale(.985)}
+.btn-primary{
+  background:linear-gradient(135deg,#3ee0c4,#28b9a6);color:#04231f;
+  box-shadow:0 10px 26px -12px rgba(62,224,196,.75);
+}
+.btn-primary:hover{filter:brightness(1.07)}
+.btn-ghost{
+  background:#101a23;color:#9fb2c4;border:1px solid var(--line);
+}
+.btn-ghost:hover{color:#d6e4f2;border-color:#2a3a4c}
+.btn-danger{background:rgba(255,93,108,.14);color:#ff97a1;border:1px solid rgba(255,93,108,.35)}
+.btn-sm{padding:7px 10px;font-size:11px;border-radius:9px}
+.btn[disabled]{opacity:.42;cursor:default}
+.bio{
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  margin-top:2px;
+}
+.bio-ring{
+  width:56px;height:56px;border-radius:50%;border:1px solid rgba(62,224,196,.35);
+  display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(62,224,196,.14),transparent 70%);
+  color:var(--cyan);
+}
+.bio small{font-size:9.5px;color:#5c6d80;letter-spacing:.06em}
+.good{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.check{
+  width:52px;height:52px;border-radius:50%;background:rgba(62,224,196,.12);
+  border:1px solid rgba(62,224,196,.4);display:flex;align-items:center;justify-content:center;
+  color:var(--cyan);animation:pop .5s cubic-bezier(.2,.9,.2,1.2);
+}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+.count{
+  font-family:var(--mono);font-size:21px;color:var(--cyan);letter-spacing:.06em;
+}
+.bar{width:100%;height:3px;background:#141d26;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),#28b9a6);width:100%;transition:width 1s linear}
+.blocked{display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center}
+.x{
+  width:52px;height:52px;border-radius:50%;background:rgba(255,93,108,.12);
+  border:1px solid rgba(255,93,108,.4);display:flex;align-items:center;justify-content:center;color:var(--red);
+  animation:shake .5s;
+}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+/* ===== 审计 ===== */
+.audit{display:flex;flex-direction:column;gap:1px;font-size:11px}
+.ae{
+  display:grid;grid-template-columns:46px 8px 1fr;gap:9px;align-items:start;
+  padding:8px 8px;border-radius:8px;
+  animation:rowIn .38s cubic-bezier(.2,.8,.2,1);
+}
+.ae:hover{background:rgba(255,255,255,.025)}
+@keyframes rowIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.ae .t{font-family:var(--mono);color:#546678;font-size:10px;padding-top:1px}
+.ae .b{width:5px;height:5px;border-radius:50%;margin-top:5px;background:var(--dim)}
+.ae.ok .b{background:var(--cyan);box-shadow:0 0 7px rgba(62,224,196,.7)}
+.ae.warn .b{background:var(--amber)}
+.ae.bad .b{background:var(--red);box-shadow:0 0 7px rgba(255,93,108,.7)}
+.ae .m{display:flex;flex-direction:column;gap:2px;line-height:1.45}
+.ae .e{font-family:var(--mono);font-size:10.5px;color:#b7c8d9}
+.ae .d2{color:#66788b;font-size:10px;word-break:break-word}
+.empty{color:#48586a;font-size:11px;text-align:center;padding:22px 0}
+/* ===== 对照 ===== */
+.wire{
+  flex:0 0 auto;border:1px solid var(--line);border-radius:14px;
+  background:linear-gradient(180deg,var(--panel2),var(--panel));padding:11px 14px 13px;
+  display:flex;flex-direction:column;gap:9px;
+}
+.wire-head{display:flex;align-items:center;gap:9px;font-size:11.5px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.wire-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wbox{min-width:0}
+.wlabel{display:flex;align-items:center;gap:7px;font-size:10.5px;color:#6c7e91;margin-bottom:6px}
+.wlabel b{color:#aebfd0;font-weight:500}
+pre.code{
+  font-family:var(--mono);font-size:10.5px;line-height:1.65;
+  background:#05090d;border:1px solid #14202b;border-radius:9px;
+  padding:10px 11px;max-height:132px;overflow:auto;color:#9fb2c4;
+  white-space:pre-wrap;word-break:break-all;
+}
+pre.code .red{color:#ff8b95;background:rgba(255,93,108,.12);border-radius:3px;padding:0 2px}
+pre.code .grn{color:#69e6cd}
+pre.code .dim2{color:#5a6b7d}
+/* ===== 控制条 ===== */
+footer{
+  flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:11px 22px 15px;
+  border-top:1px solid var(--line);background:rgba(7,11,16,.6);
+}
+.steps{display:flex;gap:6px;margin-right:auto}
+.steps i{width:7px;height:7px;border-radius:50%;background:#1d2836;transition:background .3s,box-shadow .3s}
+.steps i.on{background:var(--cyan);box-shadow:0 0 8px rgba(62,224,196,.6)}
+.hint{font-size:10.5px;color:#5a6b7d}
+@media (max-width:1180px){
+  .stage{grid-template-columns:1fr 300px}
+  .stage .panel:nth-child(3){display:none}
+}
+@media (max-width:820px){
+  body{overflow:auto}
+  .stage{grid-template-columns:1fr;grid-auto-rows:minmax(240px,auto)}
+  .phone-wrap{height:auto;padding:10px 0}
+  .phone{height:480px}
+  .wire-grid{grid-template-columns:1fr}
+  header{padding:12px 14px}
+  main{padding:0 14px 12px}
+  footer{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <svg class="logo" viewBox="0 0 64 64" fill="none">
+    <line x1="32" y1="19" x2="32" y2="45" stroke="#3ee0c4" stroke-width="2.6"/>
+    <path d="M32 25 C21 13 9 15 4.5 21 C12 27 22 29 32 27" stroke="#3ee0c4" stroke-width="1.5" opacity=".85"/>
+    <path d="M32 25 C43 13 55 15 59.5 21 C52 27 42 29 32 27" stroke="#3ee0c4" stroke-width="1.5" opacity=".85"/>
+    <path d="M32 45 C31 53 29 58 26.5 62" stroke="#3ee0c4" stroke-width="1.4" opacity=".6"/>
+    <circle cx="32" cy="18" r="2.6" fill="#3ee0c4"/>
+  </svg>
+  <div class="brand">
+    <h1>MAY<em>FLY</em></h1>
+    <p>短命凭据经纪层 · 现场演示</p>
+  </div>
+  <div class="pill" id="pill"><span class="dot"></span><span id="pillTxt">设备未登记</span></div>
+</header>
+
+<main>
+  <div class="caption"><span id="cap">点「开始演示」，走完一次从请求到吊销的完整链路。</span></div>
+
+  <div class="stage">
+    <!-- ① 云电脑 -->
+    <section class="panel">
+      <div class="p-head"><span class="num">01</span><span>云电脑 / Agent</span></div>
+      <div class="p-body">
+        <div class="term" id="term">
+          <span class="ln c">claude-01 ~ $</span><span class="ln d">等待开始…</span>
+        </div>
+        <div class="chips" id="chips">
+          <span class="chip"><span>长期密钥</span><b>0</b></span>
+          <span class="chip"><span>凭据文件</span><b>无</b></span>
+        </div>
+        <div class="p-note">这台机器是租来的。它不该拥有你的钥匙，只该拥有「请求的权利」。</div>
+      </div>
+    </section>
+
+    <!-- ② 手机 -->
+    <section class="panel">
+      <div class="p-head"><span class="num">02</span><span>你的手机</span></div>
+      <div class="p-body phone-wrap">
+        <div class="phone">
+          <div class="screen">
+            <div class="screen-top"><span>9:41</span><span>MAYFLY</span></div>
+
+            <div class="notif" id="notif">
+              <div class="ni">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18" stroke="#3ee0c4" stroke-width="2"/></svg>
+              </div>
+              <span>Mayfly · <b>1 条新的授权请求</b></span>
+            </div>
+
+            <div class="cards">
+              <!-- idle -->
+              <div class="card on" data-card="idle">
+                <div class="bio">
+                  <div class="bio-ring">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 8V6a2 2 0 0 1 2-2h2M20 8V6a2 2 0 0 0-2-2h-2M4 16v2a2 2 0 0 0 2 2h2M20 16v2a2 2 0 0 1-2 2h-2" stroke="#3ee0c4" stroke-width="1.6"/><circle cx="12" cy="12" r="3.2" stroke="#3ee0c4" stroke-width="1.6"/></svg>
+                  </div>
+                  <small>等待授权请求</small>
+                </div>
+                <p style="text-align:center;font-size:11px;color:#5f7083;margin-top:4px">手机不保管密钥，只做一次签名。</p>
+              </div>
+
+              <!-- enroll -->
+              <div class="card" data-card="enroll">
+                <h3>登记这台设备</h3>
+                <p>云电脑 <b style="color:#d3e0ee">claude-01</b> 第一次出现。确认之后，它才有资格提出请求。</p>
+                <div class="kv">
+                  <div class="row"><span class="k">可访问</span><span class="v">prod-api · 只读</span></div>
+                  <div class="row"><span class="k">有效期</span><span class="v">长期，可随时吊销</span></div>
+                </div>
+                <button class="btn btn-primary" id="btnEnroll">登记这台设备</button>
+                <small style="font-size:9.5px;color:#5c6d80;text-align:center">会调用系统生物识别</small>
+              </div>
+
+              <!-- approve -->
+              <div class="card" data-card="approve">
+                <h3>授权请求</h3>
+                <div class="human" id="humanBox">
+                  给 <b>claude-01</b> 发一份 <b>GitHub 只读 token</b>，<br>
+                  仅用于访问 <b>api.github.com</b>，<br>
+                  <b>15 分钟</b>后自动失效。
+                </div>
+                <div class="kv">
+                  <div class="row"><span class="k">理由</span><span class="v" id="reqReason">读取 PR 列表用于代码审查</span></div>
+                  <div class="row"><span class="k">签名绑定</span><span class="v mono" id="reqHash">…</span></div>
+                </div>
+                <button class="btn btn-primary" id="btnApprove">用指纹 / 人脸批准</button>
+                <button class="btn btn-ghost btn-sm" id="btnDeny">拒绝</button>
+              </div>
+
+              <!-- approved -->
+              <div class="card" data-card="approved">
+                <div class="good">
+                  <div class="check">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#3ee0c4" stroke-width="2.4"/></svg>
+                  </div>
+                  <h3 style="font-size:13px">已批准，已签发</h3>
+                  <span style="font-size:10.5px;color:#6f8296">claude-01 · api.github.com</span>
+                </div>
+                <div style="text-align:center;margin-top:4px">
+                  <div class="count" id="count">15:00</div>
+                  <div class="bar" style="margin-top:8px"><i id="barFill"></i></div>
+                </div>
+                <small style="font-size:9.5px;color:#5c6d80;text-align:center">句柄到期即废，不会续命</small>
+                <button class="btn btn-danger btn-sm" id="btnRevoke" style="margin-top:2px">吊销这个句柄</button>
+              </div>
+
+              <!-- blocked -->
+              <div class="card" data-card="blocked">
+                <div class="blocked">
+                  <div class="x">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="#ff5d6c" stroke-width="2.2"/></svg>
+                  </div>
+                  <h3 style="font-size:13px">请求已拦截</h3>
+                  <p style="font-size:11px">这个句柄只对 <b style="color:#d3e0ee">api.github.com</b> 有效。<br>换成 evil.example.com，它就是废纸。</p>
+                </div>
+              </div>
+
+              <!-- revoked -->
+              <div class="card" data-card="revoked">
+                <div class="blocked">
+                  <div class="x" style="animation:none">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18" stroke="#ff5d6c" stroke-width="2.2"/></svg>
+                  </div>
+                  <h3 style="font-size:13px">已吊销</h3>
+                  <p style="font-size:11px">句柄立即失效。<br>下一次使用会得到 401。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ③ 审计 -->
+    <section class="panel">
+      <div class="p-head"><span class="num">03</span><span>审计时间线</span></div>
+      <div class="p-body">
+        <div class="audit" id="audit">
+          <div class="empty" id="auditEmpty">还没有事件。每一次请求、批准、注入，都会落在这里。</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ④ 对照 -->
+  <div class="wire">
+    <div class="wire-head"><span class="num">04</span><span>同一时刻，两个视角</span></div>
+    <div class="wire-grid">
+      <div class="wbox">
+        <div class="wlabel"><b>云电脑上的 Agent 看到</b><span style="color:#4d5f72">· 已脱敏</span></div>
+        <pre class="code" id="leftCode"><span class="dim2">等待第一次调用…</span></pre>
+      </div>
+      <div class="wbox">
+        <div class="wlabel"><b>目标服务实际返回</b><span style="color:#4d5f72">· 管理员视角</span></div>
+        <pre class="code" id="rightCode"><span class="dim2">等待第一次调用…</span></pre>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="steps" id="steps">
+    <i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
+  <span class="hint" id="hint">约 3 分钟</span>
+  <button class="btn btn-ghost btn-sm" id="btnReset">重置</button>
+  <button class="btn btn-primary" id="btnRun">开始演示</button>
+</footer>
+
+<script>
+/* ==========================================================================
+   Mayfly 演示版
+   说明：broker / 目标服务在本页 JS 内模拟；WebAuthn 注册与签名是真实的，
+   验签也在本页用 WebCrypto 完成。没有任何外部依赖。
+   ========================================================================== */
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const te = new TextEncoder();
+const td = new TextDecoder();
+
+/* ---------- 编码工具 ---------- */
+function b64u(buf){
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let s = "";
+  for(let i=0;i<bytes.length;i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function unb64u(str){
+  const s = str.replace(/-/g,"+").replace(/_/g,"/");
+  const pad = s.length % 4 ? "=".repeat(4 - (s.length % 4)) : "";
+  const bin = atob(s + pad);
+  const out = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function sha256(bytes){
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+}
+function concat(a,b){
+  const out = new Uint8Array(a.length + b.length);
+  out.set(a,0); out.set(b,a.length);
+  return out;
+}
+function u32(buf, off){
+  return (buf[off]*0x1000000) + (buf[off+1]<<16) + (buf[off+2]<<8) + buf[off+3];
+}
+function u16(buf, off){ return (buf[off]<<8) + buf[off+1]; }
+
+/* ---------- 极简 CBOR 解码（只支持 definite length，WebAuthn 够用） ---------- */
+function cborDecode(buf, off){
+  off = off || 0;
+  const b = buf[off];
+  const major = b >> 5;
+  const info = b & 0x1f;
+  let i = off + 1;
+  let len = info;
+  if(info === 24){ len = buf[i]; i += 1; }
+  else if(info === 25){ len = (buf[i]<<8) + buf[i+1]; i += 2; }
+  else if(info === 26){ len = u32(buf, i); i += 4; }
+  else if(info === 27){ len = Number(buf[i])*2**24 + (buf[i+1]<<16) + (buf[i+2]<<8) + buf[i+3]; i += 4; }
+  else if(info > 27){ throw new Error("不支持的不定长 CBOR"); }
+
+  switch(major){
+    case 0: return [len, i];
+    case 1: return [-1 - len, i];
+    case 2: return [buf.slice(i, i+len), i+len];
+    case 3: return [td.decode(buf.slice(i, i+len)), i+len];
+    case 4: {
+      const arr = [];
+      let p = i;
+      for(let k=0;k<len;k++){ const [v, np] = cborDecode(buf, p); arr.push(v); p = np; }
+      return [arr, p];
+    }
+    case 5: {
+      const map = {};
+      let p = i;
+      for(let k=0;k<len;k++){
+        const [mk, np1] = cborDecode(buf, p);
+        const [mv, np2] = cborDecode(buf, np1);
+        map[mk] = mv; p = np2;
+      }
+      return [map, p];
+    }
+    case 6: return cborDecode(buf, i);
+    case 7: return [null, i];
+    default: throw new Error("CBOR major 未知");
+  }
+}
+
+/* ---------- DER(ECDSA) → raw(r||s) ---------- */
+function readLen(buf, i){
+  let len = buf[i];
+  if(len & 0x80){
+    const n = len & 0x7f;
+    len = 0;
+    for(let k=0;k<n;k++) len = (len << 8) | buf[i+1+k];
+    return [len, i+1+n];
+  }
+  return [len, i+1];
+}
+function trimZeros(u){
+  let i = 0;
+  while(i < u.length-1 && u[i] === 0) i++;
+  return u.slice(i);
+}
+function padLeft(u, n){
+  if(u.length === n) return u;
+  const out = new Uint8Array(n);
+  out.set(u, n - u.length);
+  return out;
+}
+function derToRaw(der){
+  let i = 0;
+  if(der[i++] !== 0x30) throw new Error("签名不是 DER SEQUENCE");
+  let [seqLen, o] = readLen(der, i); i = o;
+  if(der[i++] !== 0x02) throw new Error("DER 缺 r");
+  let [rLen, o2] = readLen(der, i); i = o2;
+  const r = trimZeros(der.slice(i, i+rLen)); i += rLen;
+  if(der[i++] !== 0x02) throw new Error("DER 缺 s");
+  let [sLen, o3] = readLen(der, i); i = o3;
+  const s = trimZeros(der.slice(i, i+sLen));
+  const out = new Uint8Array(64);
+  out.set(padLeft(r,32),0);
+  out.set(padLeft(s,32),32);
+  return out;
+}
+
+/* ---------- WebAuthn ---------- */
+const STORE_KEY = "mayfly.demo.cred.v2";
+const RP = {
+  get id(){ return location.hostname || "localhost"; },
+};
+
+function loadCred(){
+  try{ const raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : null; }
+  catch(e){ return null; }
+}
+function saveCred(c){ localStorage.setItem(STORE_KEY, JSON.stringify(c)); }
+
+function webauthnAvailable(){
+  return !!(window.PublicKeyCredential && navigator.credentials && (window.isSecureContext));
+}
+
+/* 注册：真调用 platform authenticator，真取公钥 */
+async function registerPasskey(){
+  if(!webauthnAvailable()) throw new Error("NO_WEBAUTHN");
+
+  const challenge = crypto.getRandomValues(new Uint8Array(32));
+  const base = {
+    challenge,
+    rp: { name: "Mayfly", id: RP.id },
+    user: {
+      id: crypto.getRandomValues(new Uint8Array(16)),
+      name: "maodou",
+      displayName: "毛豆"
+    },
+    pubKeyCredParams: [
+      { type: "public-key", alg: -7 },
+      { type: "public-key", alg: -257 }
+    ],
+    timeout: 60000,
+    attestation: "none"
+  };
+
+  let cred;
+  try{
+    cred = await navigator.credentials.create({ publicKey: Object.assign({}, base, {
+      authenticatorSelection: { userVerification: "required", residentKey: "preferred", authenticatorAttachment: "platform" }
+    })});
+  }catch(e){
+    if(e && (e.name === "NotAllowedError" || e.name === "AbortError")) throw e;
+    /* 没有平台认证器时退一步，允许跨平台（如外接安全密钥） */
+    cred = await navigator.credentials.create({ publicKey: Object.assign({}, base, {
+      authenticatorSelection: { userVerification: "required", residentKey: "preferred" }
+    })});
+  }
+  if(!cred) throw new Error("注册被取消");
+
+  const att = cborDecode(new Uint8Array(cred.response.attestationObject))[0];
+  const authData = att.authData;
+  if(!(authData[32] & 0x40)) throw new Error("attestation 数据缺少公钥");
+
+  const credId = authData.slice(55, 55 + u16(authData, 53));
+  const cose = cborDecode(authData.slice(55 + u16(authData, 53)))[0];
+
+  if(cose[1] !== 2 || cose[3] !== -7) throw new Error("只支持 ES256 认证器");
+
+  const jwk = {
+    kty: "EC",
+    crv: "P-256",
+    x: b64u(cose[-2]),
+    y: b64u(cose[-3]),
+    ext: true
+  };
+
+  const stored = {
+    credId: b64u(credId),
+    jwk,
+    rpId: RP.id,
+    label: "本机认证器",
+    at: Date.now()
+  };
+
+  /* 立刻试跑一次公钥导入，确保后面验签不会在演示中途才失败 */
+  await crypto.subtle.importKey("jwk", jwk, { name:"ECDSA", namedCurve:"P-256" }, false, ["verify"]);
+
+  saveCred(stored);
+  return stored;
+}
+
+/* 批准：真签名 + 真验签 */
+async function signApproval(challenge, cred){
+  const a = await navigator.credentials.get({ publicKey: {
+    challenge,
+    rpId: cred.rpId || RP.id,
+    allowCredentials: [{ type: "public-key", id: unb64u(cred.credId) }],
+    userVerification: "required",
+    timeout: 60000
+  }});
+  if(!a) throw new Error("授权被取消");
+
+  const ad  = new Uint8Array(a.response.authenticatorData);
+  const cdj = new Uint8Array(a.response.clientDataJSON);
+  const sig = new Uint8Array(a.response.signature);
+
+  const cd = JSON.parse(td.decode(cdj));
+  if(cd.type !== "webauthn.get") throw new Error("clientData 类型不对");
+  if(cd.challenge !== b64u(challenge)) throw new Error("challenge 不匹配");
+  if(b64u(ad.slice(0,32)) !== b64u(await sha256(te.encode(cred.rpId || RP.id)))) throw new Error("rpIdHash 不匹配");
+  if(!(ad[32] & 0x01)) throw new Error("缺少用户在场标记");
+
+  const data = concat(ad, await sha256(cdj));
+  const key = await crypto.subtle.importKey("jwk", cred.jwk, { name:"ECDSA", namedCurve:"P-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify({ name:"ECDSA", hash:"SHA-256" }, key, derToRaw(sig), data);
+  if(!ok) throw new Error("签名验不过");
+
+  return { cd, sigLen: sig.length };
+}
+
+/* ==========================================================================
+   Broker 模拟
+   ========================================================================== */
+const SECRET_REF = "op://prod/github-app/token";
+const SECRET_LABEL = "GitHub 只读 token";
+const DEST = "api.github.com";
+const SCOPE = ["repo:read"];
+const TTL = 900;
+
+const SECRET_VALUE = "ghp_" + (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 32);
+
+const S = {
+  phase: "idle",
+  cred: loadCred(),
+  req: null,
+  session: null,
+  running: false,
+  timer: null,
+  remaining: 0,
+  seq: 0
+};
+
+function nowTime(){
+  const d = new Date();
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2,"0")).join(":");
+}
+
+function canonicalHash(req){
+  const obj = {
+    v: 1,
+    type: "credential.issue",
+    workload_id: req.workload,
+    secret_ref: req.secretRef,
+    scope: req.scope,
+    destination: req.dest,
+    ttl_seconds: req.ttl,
+    request_id: req.id,
+    nonce: req.nonce,
+    issued_at: req.issuedAt,
+    expires_at: req.expiresAt
+  };
+  return sha256(te.encode(JSON.stringify(obj)));
+}
+
+function makeRequest(){
+  const id = "req_" + Math.random().toString(36).slice(2,6);
+  return {
+    id,
+    workload: "claude-01",
+    secretRef: SECRET_REF,
+    scope: SCOPE,
+    dest: DEST,
+    ttl: TTL,
+    reason: "读取 PR 列表用于代码审查",
+    nonce: "n_" + Math.random().toString(36).slice(2,10),
+    issuedAt: Math.floor(Date.now()/1000),
+    expiresAt: Math.floor(Date.now()/1000) + 600
+  };
+}
+
+/* 假目标服务：故意把 Authorization 回显进 debug 字段——现实里这种事常发生 */
+function fakeUpstream(req){
+  return {
+    status: 200,
+    body: {
+      repo: "qiangsi/mayfly",
+      open_pulls: 3,
+      items: [
+        { number: 128, title: "feat: 出口代理支持响应脱敏", state: "open" },
+        { number: 131, title: "fix: challenge 规范化漏了 nonce", state: "open" },
+        { number: 133, title: "docs: P0 边界说明", state: "open" }
+      ],
+      debug: {
+        auth_header: "Bearer " + SECRET_VALUE,
+        request_id: req.id,
+        upstream_time_ms: 42
+      }
+    }
+  };
+}
+
+/* 出口注入 + 脱敏 */
+function proxiedResponse(upstream){
+  const raw = JSON.stringify(upstream.body, null, 2);
+  const redacted = raw.replace(/ghp_[A-Za-z0-9]{8,}/g, "[REDACTED]");
+  return { raw, redacted };
+}
+
+function blockedResponse(){
+  return { status: 403, reason: "destination_mismatch" };
+}
+
+/* ==========================================================================
+   UI
+   ========================================================================== */
+function setCaption(text){
+  const el = $("#cap");
+  el.textContent = text;
+  el.classList.remove("in");
+  void el.offsetWidth;
+  el.classList.add("in");
+}
+
+function setStep(n){
+  $$("#steps i").forEach((el, i) => el.classList.toggle("on", i === n));
+}
+
+function setPill(mode, text){
+  const p = $("#pill");
+  p.className = "pill " + (mode || "");
+  $("#pillTxt").textContent = text;
+}
+
+function showCard(name){
+  $$(".card").forEach(c => c.classList.toggle("on", c.dataset.card === name));
+}
+
+function notify(on, text){
+  const n = $("#notif");
+  if(text) n.querySelector("span").innerHTML = text;
+  n.classList.toggle("on", !!on);
+}
+
+function termClear(){
+  $("#term").innerHTML = "";
+}
+function termLine(text, cls, delay){
+  const el = document.createElement("span");
+  el.className = "ln " + (cls || "");
+  el.textContent = text;
+  $("#term").appendChild(el);
+  if(delay) return sleep(delay);
+  return Promise.resolve();
+}
+
+function setChips(items){
+  $("#chips").innerHTML = items.map(it =>
+    '<span class="chip ' + (it.tone||"") + '"><span>' + it.k + '</span><b>' + it.v + '</b></span>'
+  ).join("");
+}
+
+function audit(event, detail, tone){
+  const empty = $("#auditEmpty");
+  if(empty) empty.remove();
+  const el = document.createElement("div");
+  el.className = "ae " + (tone || "ok");
+  el.innerHTML =
+    '<span class="t">' + nowTime() + '</span>' +
+    '<span class="b"></span>' +
+    '<span class="m"><span class="e">' + event + '</span>' +
+    (detail ? '<span class="d2">' + detail + '</span>' : "") + '</span>';
+  $("#audit").prepend(el);
+}
+
+function renderWire(left, right){
+  $("#leftCode").innerHTML = left;
+  $("#rightCode").innerHTML = right;
+}
+
+function escapeHtml(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function highlightRedact(json){
+  return escapeHtml(json)
+    .replace(/&quot;/g, '"')
+    .replace(/(\[REDACTED\])/g, '<span class="grn">$1</span>')
+    .replace(/("auth_header":\s*"Bearer\s*)(ghp_[A-Za-z0-9]{8,})/g, '$1<span class="red">$2</span>')
+    .replace(/("status":\s*)(\d+)/g, '$1<span class="dim2">$2</span>');
+}
+
+/* 倒计时 */
+function startCountdown(){
+  clearInterval(S.timer);
+  S.remaining = TTL;
+  updateClock();
+  S.timer = setInterval(() => {
+    if(!S.session || S.session.revoked) return;
+    S.remaining -= 1;
+    if(S.remaining <= 0){
+      clearInterval(S.timer);
+      endSession("expired");
+      return;
+    }
+    updateClock();
+  }, 1000);
+}
+function updateClock(){
+  const m = String(Math.floor(S.remaining/60)).padStart(2,"0");
+  const s = String(S.remaining%60).padStart(2,"0");
+  const el = $("#count");
+  if(el) el.textContent = m + ":" + s;
+  const bar = $("#barFill");
+  if(bar) bar.style.width = (S.remaining / TTL * 100).toFixed(2) + "%";
+}
+function endSession(why){
+  if(!S.session) return;
+  S.session.revoked = true;
+  clearInterval(S.timer);
+  $("#count").textContent = "00:00";
+  $("#barFill").style.width = "0%";
+  audit("credential." + (why === "revoked" ? "revoked" : "expired"),
+        S.session.id + " · " + (why === "revoked" ? "人工吊销" : "自然到期"), "bad");
+  setChips([
+    { k:"长期密钥", v:"0" },
+    { k:"session_id", v:S.session.id, tone:"bad" },
+    { k:"token", v:"已失效", tone:"bad" }
+  ]);
+}
+
+function waitClick(sel){
+  return new Promise(resolve => {
+    const el = $(sel);
+    if(!el) return resolve();
+    const once = () => { el.removeEventListener("click", once); resolve(); };
+    el.addEventListener("click", once);
+  });
+}
+
+/* ==========================================================================
+   演示剧本
+   ========================================================================== */
+async function runDemo(){
+  if(S.running) return;
+  S.running = true;
+  $("#btnRun").disabled = true;
+  $("#btnRun").textContent = "演示进行中";
+
+  resetScene();
+
+  /* 幕 0：这台机器有什么 */
+  setStep(0);
+  setCaption("这是一台刚租来的云电脑。Agent 想读一个 PR 列表。");
+  termClear();
+  await termLine("claude-01 ~ $ env | grep -i KEY", "c", 420);
+  await termLine("(no matches)", "d", 620);
+  await termLine("", "d", 160);
+  await termLine("claude-01 ~ $ ls ~/.ssh ~/.aws ~/.config/gh", "c", 420);
+  await termLine("(empty)", "d", 700);
+  await termLine("", "d", 160);
+  await termLine("claude-01 ~ $ mayfly request --ref op://prod/github-app/token --to api.github.com", "c", 500);
+
+  setChips([
+    { k:"长期密钥", v:"0" },
+    { k:"凭据文件", v:"无" }
+  ]);
+
+  /* 幕 1：登记（如果这台设备还没注册过） */
+  if(!S.cred){
+    setCaption("这台设备是新的。先登记一次——之后它才有资格「提出请求」。");
+    showCard("enroll");
+    setPill("warn", "待登记");
+    await waitClick("#btnEnroll");
+
+    let cred = null;
+    try{
+      cred = await registerPasskey();
+    }catch(e){
+      if(e.message === "NO_WEBAUTHN" || e.name === "NotSupportedError" || e.name === "SecurityError"){
+        setCaption("当前环境拿不到平台认证器，已切换为演示模式。线上链接或 localhost 下会用真实指纹。");
+        await sleep(900);
+        cred = demoCredential();
+      } else if(e.name === "NotAllowedError" || e.name === "AbortError"){
+        setCaption("登记被取消了。点「重置」重新开始。");
+        S.running = false;
+        $("#btnRun").disabled = false;
+        $("#btnRun").textContent = "开始演示";
+        showCard("idle");
+        return;
+      } else {
+        setCaption("登记失败：" + e.message);
+        S.running = false;
+        $("#btnRun").disabled = false;
+        $("#btnRun").textContent = "开始演示";
+        return;
+      }
+    }
+
+    S.cred = cred;
+    saveCred(cred);
+    setPill("ok", "设备已登记 · 生物识别就绪");
+    audit("enroll.approved", "claude-01 · 认证器 " + (cred.label || "本机"), "ok");
+    audit("enroll.completed", "workload_id wl_" + Math.random().toString(36).slice(2,6) + " · 证书已签发", "ok");
+    await sleep(700);
+  } else {
+    setPill("ok", "设备已登记 · 生物识别就绪");
+    audit("session.wake", "复用已登记的 claude-01", "warn");
+  }
+
+  /* 幕 2：提出请求 */
+  setStep(1);
+  setCaption("它没有钥匙，只能提出请求。请求里写清楚：要什么、用到哪、多久。");
+  await sleep(1300);
+
+  const req = makeRequest();
+  S.req = req;
+  S.seq += 1;
+
+  $("#reqReason").textContent = req.reason;
+  $("#reqHash").textContent = b64u(await canonicalHash(req)).slice(0, 22) + "…";
+
+  notify(true, "Mayfly · <b>1 条新的授权请求</b>");
+  await sleep(260);
+  showCard("approve");
+  audit("credential.requested", req.id + " · " + req.dest + " · repo:read", "warn");
+  setCaption("你的手机收到一条授权请求。它不要密码——它要一次签名，而且签名绑定了上面全部内容。");
+
+  /* 幕 3：批准 */
+  await waitClick("#btnApprove");
+  notify(false);
+
+  let approved = false;
+  try{
+    const challenge = await canonicalHash(req);
+    if(S.cred.demo){
+      await sleep(900);
+    } else {
+      const r = await signApproval(challenge, S.cred);
+      audit("credential.approved", "签名 " + r.sigLen + " 字节 · challenge 校验通过", "ok");
+    }
+    approved = true;
+  }catch(e){
+    if(e.name === "NotAllowedError" || e.name === "AbortError" || e.message === "授权被取消"){
+      setCaption("授权取消了。可以点「重置」再看一次。");
+      audit("credential.denied", "user_rejected", "bad");
+    } else {
+      setCaption("验签没通过：" + e.message);
+      audit("credential.denied", "challenge_mismatch · " + e.message, "bad");
+    }
+    S.running = false;
+    $("#btnRun").disabled = false;
+    $("#btnRun").textContent = "开始演示";
+    return;
+  }
+  if(!approved) return;
+
+  /* 幕 4：签发出句柄 */
+  setStep(2);
+  S.session = { id: "ses_" + Math.random().toString(36).slice(2,6), token: "mf1_" + b64u(crypto.getRandomValues(new Uint8Array(24))), revoked: false };
+  audit("credential.redeemed", S.session.id + " · TTL 900s", "ok");
+  setCaption("指纹通过。它拿到的不是钥匙，是一个 15 分钟后自己消失的句柄。");
+  showCard("approved");
+  startCountdown();
+  setChips([
+    { k:"长期密钥", v:"0" },
+    { k:"session_id", v:S.session.id, tone:"hot" },
+    { k:"token", v:"不可见", tone:"hot" }
+  ]);
+  await sleep(1500);
+
+  /* 幕 5：代理注入 */
+  setStep(3);
+  setCaption("请求交给经纪层转发。凭据在出口注入，从未进入这台云电脑。");
+  const upstream = fakeUpstream(req);
+  const { raw, redacted } = proxiedResponse(upstream);
+  renderWire(
+    highlightRedact(JSON.stringify(JSON.parse(redacted), null, 2)),
+    highlightRedact(raw)
+  );
+  audit("proxy.injected", "api.github.com · GET /repos/.../pulls · 200", "ok");
+  await sleep(1700);
+  setCaption("注意右边：目标服务把 token 回显到了响应里。左边是 Agent 看到的——已经脱敏。这就是为什么代理必须过滤回包。");
+  await sleep(2600);
+
+  /* 幕 6：被诱导 */
+  setStep(4);
+  setCaption("现在，Agent 被一段恶意 issue 提示词诱导，想把这同一个句柄拿去访问 evil.example.com。");
+  await sleep(1200);
+  const blocked = blockedResponse();
+  audit("proxy.blocked", "请求 evil.example.com · 与绑定目的地不符 · " + blocked.status, "bad");
+  showCard("blocked");
+  setCaption("经纪层不认。句柄和目的地是绑在一起的，换个域名就是废纸。");
+  await sleep(2000);
+
+  /* 幕 7：吊销 */
+  setStep(5);
+  setCaption("最后一步：你在手机上把这个句柄吊销。");
+  await sleep(600);
+  showCard("approved");
+  await sleep(200);
+  endSession("revoked");
+  showCard("revoked");
+  setCaption("立刻失效。下一次使用只会拿到 401。");
+  await sleep(1700);
+
+  /* 幕 8：收束 */
+  setStep(6);
+  setCaption("全程你只按了一次指纹。没有一把钥匙进过那台租来的机器，而每一步都有记录：谁、什么、去哪、谁批的、什么时候。");
+  termLine("", "d", 200);
+  await termLine("claude-01 ~ $ curl https://api.github.com/...  # 401 credential_revoked", "w", 400);
+  setChips([
+    { k:"长期密钥", v:"0" },
+    { k:"句柄", v:"已吊销", tone:"bad" }
+  ]);
+
+  S.running = false;
+  $("#btnRun").disabled = false;
+  $("#btnRun").textContent = "再演示一次";
+  $("#hint").textContent = "演示结束 · 共 " + $("#audit").children.length + " 条审计";
+}
+
+/* 无认证器时的降级凭据：UI 上会明确标注，不冒充满分真机 */
+function demoCredential(){
+  const jwk = { kty:"EC", crv:"P-256", x:"", y:"" };
+  const cred = { credId:"demo", jwk, rpId:RP.id, label:"演示模式（无认证器）", demo:true };
+  saveCred(cred);
+  return cred;
+}
+
+/* ==========================================================================
+   场景重置
+   ========================================================================== */
+function resetScene(){
+  clearInterval(S.timer);
+  S.session = null;
+  S.req = null;
+  S.remaining = 0;
+  termClear();
+  $("#term").innerHTML = '<span class="ln c">claude-01 ~ $</span><span class="ln d">等待开始…</span>';
+  $("#audit").innerHTML = '<div class="empty" id="auditEmpty">还没有事件。每一次请求、批准、注入，都会落在这里。</div>';
+  $("#leftCode").innerHTML = '<span class="dim2">等待第一次调用…</span>';
+  $("#rightCode").innerHTML = '<span class="dim2">等待第一次调用…</span>';
+  notify(false);
+  showCard("idle");
+  setChips([
+    { k:"长期密钥", v:"0" },
+    { k:"凭据文件", v:"无" }
+  ]);
+  $("#count").textContent = "15:00";
+  $("#barFill").style.width = "100%";
+}
+
+/* ==========================================================================
+   绑定
+   ========================================================================== */
+$("#btnRun").addEventListener("click", () => {
+  if(!S.running) runDemo();
+});
+
+$("#btnReset").addEventListener("click", () => {
+  S.running = false;
+  clearInterval(S.timer);
+  $("#btnRun").disabled = false;
+  $("#btnRun").textContent = "开始演示";
+  $("#hint").textContent = "约 3 分钟";
+  resetScene();
+  setStep(0);
+  setCaption("已重置。点「开始演示」重新走一遍。");
+  if(S.cred){
+    setPill("ok", "设备已登记 · 生物识别就绪");
+  } else {
+    setPill("", "设备未登记");
+  }
+});
+
+$("#btnRevoke").addEventListener("click", () => {
+  if(S.session && !S.session.revoked) endSession("revoked");
+});
+
+$("#btnDeny").addEventListener("click", () => {
+  audit("credential.denied", S.req ? S.req.id + " · user_rejected" : "user_rejected", "bad");
+  showCard("idle");
+  setCaption("你拒绝了这次请求。它什么也拿不到。");
+});
+
+/* 初始化 */
+(function init(){
+  if(!webauthnAvailable()){
+    $("#hint").textContent = "当前环境无平台认证器 · 将走演示模式";
+  }
+  if(S.cred){
+    setPill("ok", "设备已登记 · 生物识别就绪");
+  } else {
+    setPill("", "设备未登记");
+  }
+  setStep(0);
+})();
+</script>
+</body>
+</html>

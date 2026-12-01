@@ -1,0 +1,11 @@
+node_modules/
+.mayfly/
+*.log
+.DS_Store
+Thumbs.db
+*.tmp-*
+state.json
+secrets.enc
+master.key
+client.json
+session.json
