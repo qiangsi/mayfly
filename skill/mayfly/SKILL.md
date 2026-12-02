@@ -18,6 +18,10 @@ description: 用 Mayfly 给云电脑、CI 和 Agent 发放短命凭据。当用�
 
 **不该用它**：单机本地开发、一次性脚本、需要 SSH 私钥或数据库密码的场景（P0 只覆盖 HTTP 凭据，见 `references/security.md`）。
 
+## 语言
+
+按用户使用的语言回应（简中、繁中、日文、英文都可以）。仓库文档四语齐备：`README.md`（简中）、`README.zh-TW.md`、`README.en.md`、`README.ja.md`。
+
 ## 术语
 
 | 词 | 含义 |
@@ -58,6 +62,26 @@ node bin/mayfly.mjs secret add \
 ```
 
 `--dest` 与 `--roles` 是硬约束：这个引用只能用在那个域名、那个 scope。
+
+### 先在本机把链路走通（不用 VPS）
+
+```bash
+# 终端一：假的企业目标服务
+export MAYFLY_UPSTREAM_SCHEME=http
+node examples/echo-server.mjs 7420
+```
+
+```bash
+# 终端二
+node bin/mayfly.mjs secret add --ref local/demo --value ghp_demo000000000000000000000000000000 \
+  --dest 127.0.0.1:7420 --roles demo:read
+```
+
+授权链接嫌长，可以直接开这三个无参数短链，它们永远指向最新一条待办：
+
+- `http://localhost:7419/go/passkey`
+- `http://localhost:7419/go/enroll`
+- `http://localhost:7419/go/credential`
 
 ## 接入（客户端侧，每台云电脑一次）
 
@@ -120,3 +144,4 @@ node bin/mayfly.mjs revoke
 - `references/deploy-linux.md` — systemd、Caddy、Tailscale ACL
 - `references/security.md` — 威胁模型、P0 不承诺什么、上线前清单
 - `docs/P0-技术方案.md` — 完整设计与接口契约
+- 仓库根 `README*.md` — 四种语言的自助安装指南

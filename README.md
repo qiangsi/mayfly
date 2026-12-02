@@ -1,85 +1,208 @@
 # Mayfly
 
+**简体中文** ｜ [繁體中文](README.zh-TW.md) ｜ [English](README.en.md) ｜ [日本語](README.ja.md)
+
 > 蜉蝣，朝生暮死。名字就是设计：凭据只活一个 TTL。
 
-给 Claude Projects 云电脑、其他 Coding Agent 环境、自有 Linux 服务器发放**短命凭据**的经纪层。
+给你租来的云电脑、CI、以及自己的 Linux 服务器发放**短命凭据**的经纪层。
 
-Agent 拿到的是一个 15 分钟后自动失效的句柄，而不是你的 GitHub token。长期密钥只在你自己那台 broker 上，从不进入租来的算力。
+Agent 拿到的是一个 15 分钟后自动失效的句柄，而不是你的 GitHub token。长期密钥只在你自己的 broker 上，从不进入租来的算力。
 
-## 状态
+## 安装前你需要
 
-P0 可用。注册 → 登记 → 请求 → 批准 → 签发 → 注入 → 脱敏 → 吊销 → 审计，全链路跑通，25 项端到端测试全绿。
+- 一台**属于你自己的**机器：VPS、旧笔记本、NAS 都行。broker 跑在这里。
+- Node.js 22 或更高。
+- 一个浏览器，加上系统里已设好的指纹 / 人脸 / PIN（Windows Hello、Touch ID、Android 生物识别都行）。
 
-```bash
-node tests/e2e.mjs
-# 结果: 25 通过, 0 失败
+装 Node：
+
+```powershell
+# Windows
+winget install OpenJS.NodeJS.LTS
 ```
 
-## 快速开始
+```bash
+# macOS
+brew install node
 
-需要 Node 22+，零依赖，不需要 npm install。
+# Ubuntu / Debian
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+```
+
+验证：`node -v` 应输出 v22 或更高。
+
+## 安装
 
 ```bash
-# 1. 起 broker（你自己控制的机器）
+git clone https://github.com/qiangsi/mayfly.git
+cd mayfly
 node bin/mayfly.mjs serve --port 7419
+```
 
-# 2. 另开一个终端，注册第一枚 passkey（手机/笔记本的指纹或人脸）
+零依赖，不需要 `npm install`。终端出现 `MAYFLY broker running` 就说明起来了。
+
+数据全部落在 `~/.mayfly/`。第一次启动会自动生成 `master.key`，**这个文件丢了，已存的凭据就解不开了**，请和 `secrets.enc` 一起备份。
+
+## 第一次跑通
+
+打开第二个终端，逐条执行。每一条都会告诉你要做什么。
+
+**1. 注册一把钥匙**
+
+```bash
 node bin/mayfly.mjs init
+```
 
-# 3. 写入第一个凭据引用（只在 broker 本机，明文不经过 HTTP）
+终端会打印一个本机链接。在浏览器里打开，点按钮，按指纹。这就是以后所有授权的凭据。
+
+建议再注册一枚，放在另一台设备上——手机丢了还能进。
+
+**2. 写入一个凭据**
+
+```bash
 node bin/mayfly.mjs secret add \
-  --ref local/github-readonly \
-  --value ghp_xxxxxxxx \
+  --ref local/github-ro \
+  --value ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
   --dest api.github.com \
   --roles repo:read
 ```
 
-接入一台云电脑：
+`--dest` 是这份凭据唯一允许去的地方，`--roles` 是允许的用途。**这两项别留空**，留空等于不设防。
+
+**3. 登记一台要使用它的机器**
 
 ```bash
-node bin/mayfly.mjs enroll --name claude-01 --server http://localhost:7419
+node bin/mayfly.mjs enroll --name claude-01
 ```
 
-用一次：
+同样会打印链接，浏览器打开、按指纹。这台机器从此有了身份，但仍然拿不到任何长期密钥。
+
+云电脑上的 CLI 需要指回你的 broker：
 
 ```bash
-node bin/mayfly.mjs request --ref local/github-readonly --to api.github.com --scope repo:read --reason "读 PR 列表"
+node bin/mayfly.mjs enroll --name claude-01 --server https://mayfly.example.com
+```
+
+**4. 提出一次请求**
+
+```bash
+node bin/mayfly.mjs request \
+  --ref local/github-ro \
+  --to api.github.com \
+  --scope repo:read \
+  --reason "读 PR 列表"
+```
+
+这次批准页会把引用、目的地、范围、有效期、理由全部列出来——签名绑定的是这一整份摘要，改动任何一项都会失效。
+
+**5. 用一次**
+
+```bash
 node bin/mayfly.mjs call GET https://api.github.com/repos/owner/repo/pulls
+```
+
+回包里你的凭据是 `[REDACTED]`。真正的值在 broker 上被注入到 `Authorization` 头里，Agent 全程看不到。
+
+**6. 用完就扔**
+
+```bash
 node bin/mayfly.mjs revoke
 ```
 
-中间那一步会打印一个链接，用手机打开、按一次指纹。这就是全部的"授权"。
+不等 TTL 到点，立刻失效。
 
-## 本地跑一遍（不用 VPS）
+## 在本机演示（不用服务器）
 
-想先在自己电脑上把整条链路走通，不需要域名和服务器。
+想先在自己电脑上把整条链路走一遍，不需要域名和 VPS。
 
 ```bash
-# 终端一：broker + 一个假的"企业目标服务"
-$env:MAYFLY_UPSTREAM_SCHEME = "http"     # 目标服务是本地 http
-node bin/mayfly.mjs serve --port 7419
-node examples/echo-server.mjs 7420
+# 终端一
+export MAYFLY_UPSTREAM_SCHEME=http        # PowerShell: $env:MAYFLY_UPSTREAM_SCHEME="http"
+node examples/echo-server.mjs 7420        # 假的"企业目标服务"
 ```
 
 ```bash
 # 终端二
+node bin/mayfly.mjs serve --port 7419
 node bin/mayfly.mjs init
-node bin/mayfly.mjs secret add --ref local/demo-token \
-  --value ghp_demo_9f3a7c1e5b2d4f6a8c0e \
+node bin/mayfly.mjs secret add --ref local/demo \
+  --value ghp_demo000000000000000000000000000000 \
   --dest 127.0.0.1:7420 --roles demo:read
 node bin/mayfly.mjs enroll --name local-demo
-node bin/mayfly.mjs request --ref local/demo-token --to 127.0.0.1:7420 \
-  --scope demo:read --reason "本地演示"
+node bin/mayfly.mjs request --ref local/demo --to 127.0.0.1:7420 --scope demo:read --reason "本地演示"
 node bin/mayfly.mjs call GET http://127.0.0.1:7420/echo
 ```
 
-每次需要授权，都会打印一个本机链接，浏览器打开、按一次指纹。嫌链接长，直接开这三个短链，它们永远指向最新一条待办：
+需要授权时会打印链接。嫌长就直接开这三个无参数短链，它们永远指向最新一条待办：
 
 - `http://localhost:7419/go/passkey`
 - `http://localhost:7419/go/enroll`
 - `http://localhost:7419/go/credential`
 
-`call` 的回包里凭据是 `[REDACTED]`，而 `echo-server.mjs` 自己的终端会打印真实值。两边对照，就是这套东西在证明的那件事。
+`call` 的回包里是 `Bearer [REDACTED]`，而 `echo-server.mjs` 自己的终端打印的是真值。两屏对照，就是这套东西在证明的那件事。
+
+## 命令一览
+
+| 命令 | 做什么 |
+|---|---|
+| `serve` | 启动 broker |
+| `init` | 注册一枚 passkey |
+| `secret add` | 写入凭据引用（只在 broker 本机，不经过 HTTP） |
+| `secret list` | 列出引用，不含值 |
+| `enroll` | 登记一台设备 |
+| `request` | 请求一个句柄 |
+| `call` | 用句柄发请求 |
+| `revoke` | 立即吊销当前句柄 |
+| `status` | 看设备与句柄状态 |
+
+通用参数：`--server http://host:7419`、`--port`、`--host`。
+
+## 常见问题
+
+**终端里 `node` 找不到**
+装 Node 22 后重开终端。Windows 上 `winget install OpenJS.NodeJS.LTS` 最省事。
+
+**浏览器打开链接显示"已失效"**
+先确认终端里刚跑过 `init` / `enroll` / `request`。票据会过期（注册 30 分钟，其余 10 分钟）。最稳的是直接用 `/go/...` 短链。
+
+**页面点按钮没反应，或弹出"没有可用的认证器"**
+这台机器没配 Windows Hello / 指纹。先去系统设置里加一个 PIN 或指纹，再回来。
+
+**必须用 localhost，不能用 127.0.0.1**
+WebAuthn 只认 `localhost` 或 HTTPS。CLI 打印的链接已经帮你换好了，手动拼地址时注意。
+
+**`git push` / `git clone` 连接被重置**
+国内直连 GitHub 常被重置。走代理：`git -c http.proxy=http://127.0.0.1:7890 clone ...`。
+
+**端口被占用**
+`--port 7420` 换一个。
+
+**手机丢了**
+用另一枚 passkey 批准。两枚都丢，只能到 broker 本机重新 `init`，历史设备会失效。
+
+## 安全边界
+
+能保证：云电脑磁盘里没有长期密钥；每次使用都要一次绑定具体内容的签名；句柄与目的地绑定；吊销即时生效；全链路审计。
+
+不能保证：没有 attestation，设备身份靠一次性注册（拿到设备文件就能冒充）；broker 是单点；只覆盖 HTTP 类凭据；回包脱敏是黑名单，认不出的格式可能漏。
+
+完整清单和上线前检查项见 [`skill/mayfly/references/security.md`](skill/mayfly/references/security.md)。部署到 Linux 见 [`skill/mayfly/references/deploy-linux.md`](skill/mayfly/references/deploy-linux.md)。
+
+## 装成 Agent Skill
+
+`skill/mayfly/` 是一个标准 Skill 目录。复制到你的 skills 根目录即可：
+
+```bash
+# Claude Code
+cp -r skill/mayfly ~/.claude/skills/
+
+# 其他 Agent：放到它读取的 skills 目录
+```
+
+之后 Agent 在需要访问受控资源时，会自己走这套流程：先 `request`，再由你按一次指纹。
+
+四份文档对应四种语言：`README.md`（简中）、`README.zh-TW.md`、`README.en.md`、`README.ja.md`。
 
 ## 架构
 
@@ -105,42 +228,9 @@ flowchart TB
   broker -->|注入凭据后出站| target
 ```
 
-云电脑侧永远只有两样东西：设备身份、短命句柄。`Authorization` 头的值在 broker 上完成注入，Agent 看不到。
-
-## 它保证什么、不保证什么
-
-保证：云电脑磁盘里没有长期密钥；每次使用都要一次绑定具体内容的签名；句柄与目的地绑定；吊销即时生效；全链路审计。
-
-不保证：攻击者拿到设备证书就能冒充（没有 attestation）；broker 是单点；只覆盖 HTTP 凭据；回包脱敏是黑名单。
-
-完整清单见 [`skill/mayfly/references/security.md`](skill/mayfly/references/security.md)。
-
-## 目录
-
-```
-bin/mayfly.mjs        CLI：serve / init / secret / enroll / request / call / revoke
-src/crypto-core.mjs   b64u、SHA-256、canonical challenge、CBOR、脱敏
-src/store.mjs         加密状态、审计、凭据库
-src/webauthn.mjs      注册与断言的验签
-src/server.mjs        HTTP 服务、批准流程、出口代理
-src/ui.mjs            批准页与控制台
-tests/e2e.mjs         虚拟认证器 + 全链路
-skill/mayfly/         Agent Skill（SKILL.md + references）
-docs/                 P0 设计与接口契约
-```
-
-## 当 Skill 用
-
-`skill/mayfly/` 是一个标准 Skill 目录。把它放进你的 skills 根目录（或 `~/.claude/skills/`），Agent 就知道在需要访问受控资源时该走这套流程。
-
 ## 与设计文档的关系
 
-`docs/P0-技术方案.md` 是完整设计（含端点契约、数据模型、策略、验收用例）。这个仓库实现的是它，但有两处**有意简化**：
-
-1. 设备身份用 bearer secret 而非 mTLS 证书
-2. 出口注入用 `mayfly call` 而非 `HTTP_PROXY`
-
-两处都在 security.md 里标成了 P1 升级项。
+`docs/P0-技术方案.md` 是完整设计。仓库实现的是它，但有两处有意简化：设备身份用 bearer secret 而非 mTLS 证书；出口注入用 `mayfly call` 而非 `HTTP_PROXY`。两处都标成了 P1 升级项。
 
 ## License
 
