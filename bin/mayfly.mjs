@@ -214,8 +214,9 @@ async function cmdCall(pos, opt) {
   if (session.server !== server) throw new Error('句柄来自另一台 broker，请先切回 ' + session.server);
 
   const u = new URL(rawUrl);
-  if (u.hostname !== session.destination) {
-    throw new Error('句柄只对 ' + session.destination + ' 有效，不能拿去访问 ' + u.hostname);
+  const dest = String(session.destination || '').toLowerCase();
+  if (dest && u.host.toLowerCase() !== dest && u.hostname.toLowerCase() !== dest) {
+    throw new Error('句柄只对 ' + session.destination + ' 有效，不能拿去访问 ' + u.host);
   }
 
   const target = server + '/v1/proxy/' + session.sessionId + u.pathname + (u.search || '');

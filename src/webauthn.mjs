@@ -28,10 +28,11 @@ export function buildRegisterOptions({ challenge, rpId, rpName = 'Mayfly', userN
 }
 
 export function buildAssertOptions({ challenge, rpId, credId }) {
+  const ids = Array.isArray(credId) ? credId : (credId ? [credId] : []);
   return {
     challenge: b64u(challenge),
     rpId,
-    allowCredentials: credId ? [{ type: 'public-key', id: credId }] : [],
+    allowCredentials: ids.map(id => ({ type: 'public-key', id })),
     userVerification: 'required',
     timeout: 120000
   };

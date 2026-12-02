@@ -123,6 +123,8 @@ const DEFAULT_PATTERNS = [
 
 export function redact(text, extraPatterns = []) {
   let out = String(text);
+  // 兜底：认不出格式的 token，只要挂在 Bearer 后面就一律抹掉
+  out = out.replace(/(Bearer\s+)[A-Za-z0-9._~+\/=\-]{16,}/gi, '$1[REDACTED]');
   for (const p of [...DEFAULT_PATTERNS, ...extraPatterns]) {
     out = out.replace(p, '[REDACTED]');
   }

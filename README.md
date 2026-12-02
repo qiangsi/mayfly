@@ -50,6 +50,37 @@ node bin/mayfly.mjs revoke
 
 中间那一步会打印一个链接，用手机打开、按一次指纹。这就是全部的"授权"。
 
+## 本地跑一遍（不用 VPS）
+
+想先在自己电脑上把整条链路走通，不需要域名和服务器。
+
+```bash
+# 终端一：broker + 一个假的"企业目标服务"
+$env:MAYFLY_UPSTREAM_SCHEME = "http"     # 目标服务是本地 http
+node bin/mayfly.mjs serve --port 7419
+node examples/echo-server.mjs 7420
+```
+
+```bash
+# 终端二
+node bin/mayfly.mjs init
+node bin/mayfly.mjs secret add --ref local/demo-token \
+  --value ghp_demo_9f3a7c1e5b2d4f6a8c0e \
+  --dest 127.0.0.1:7420 --roles demo:read
+node bin/mayfly.mjs enroll --name local-demo
+node bin/mayfly.mjs request --ref local/demo-token --to 127.0.0.1:7420 \
+  --scope demo:read --reason "本地演示"
+node bin/mayfly.mjs call GET http://127.0.0.1:7420/echo
+```
+
+每次需要授权，都会打印一个本机链接，浏览器打开、按一次指纹。嫌链接长，直接开这三个短链，它们永远指向最新一条待办：
+
+- `http://localhost:7419/go/passkey`
+- `http://localhost:7419/go/enroll`
+- `http://localhost:7419/go/credential`
+
+`call` 的回包里凭据是 `[REDACTED]`，而 `echo-server.mjs` 自己的终端会打印真实值。两边对照，就是这套东西在证明的那件事。
+
 ## 架构
 
 ```mermaid

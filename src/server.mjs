@@ -144,7 +144,7 @@ export function createMayflyServer(opts = {}) {
       userName: b.userName || 'mayfly-owner',
       label: b.label || '本机认证器',
       challenge: b64u(challenge)
-    });
+    }, 30 * 60 * 1000);
     ok(res, { ticket: t.ticket, approveUrl: base(req) + '/approve?type=passkey&ticket=' + t.ticket, expiresAt: t.expiresAt });
   });
 
@@ -453,6 +453,57 @@ export function createMayflyServer(opts = {}) {
     const dev = requireDevice(req);
     if (!dev) return fail(res, 401, '设备凭据无效');
     ok(res, { secrets: store.listSecrets().map(s => ({ ref: s.ref, note: s.note, destination: s.destination, allowedRoles: s.allowedRoles })) });
+  });
+
+  /* -------------------------------------------------------- 短链 ---- */
+  // 不带任何 query，永远跳到最新一条未消费的注册票据。
+  // 本机演示时省得复制长链接，也避免浏览器把 &ticket= 截掉。
+  on('GET', '/go/passkey', (req, res) => {
+    if (!isLocal(req)) return fail(res, 403, '只接受本机访问');
+    const now = Date.now();
+    const t = store.state.tickets
+      .filter(x => x.kind === 'passkey' && !x.consumedAt && x.expiresAt > now)
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+    if (!t) return html(res, page({
+      title: '还没有待注册票据',
+      headline: '先运行 mayfly init',
+      sub: '终端里跑一次 mayfly init，再回到这个页面。',
+      actionLabel: '刷新',
+      script: 'document.getElementById("go").onclick=()=>location.reload();'
+    }));
+    res.writeHead(302, { location: '/approve?type=passkey&ticket=' + t.ticket, 'cache-control': 'no-store' });
+    res.end();
+  });
+
+  on('GET', '/go/enroll', (req, res) => {
+    if (!isLocal(req)) return fail(res, 403, '只接受本机访问');
+    const now = Date.now();
+    const list = store.state.tickets.filter(x => x.kind === 'enroll' && !x.consumedAt && x.expiresAt > now);
+    const t = list[list.length - 1];
+    if (!t) return html(res, page({
+      title: '没有待登记的设备',
+      headline: '先运行 mayfly enroll',
+      sub: '终端里跑一次 mayfly enroll --name local-demo，再回到这个页面。',
+      actionLabel: '刷新',
+      script: 'document.getElementById("go").onclick=()=>location.reload();'
+    }));
+    res.writeHead(302, { location: '/approve?type=enroll&ticket=' + t.ticket, 'cache-control': 'no-store' });
+    res.end();
+  });
+
+  on('GET', '/go/credential', (req, res) => {
+    if (!isLocal(req)) return fail(res, 403, '只接受本机访问');
+    const list = store.state.requests.filter(x => x.status === 'pending');
+    const r = list[list.length - 1];
+    if (!r) return html(res, page({
+      title: '没有待批请求',
+      headline: 'Agent 还没提请求',
+      sub: '终端里跑一次 mayfly request，再回到这个页面。',
+      actionLabel: '刷新',
+      script: 'document.getElementById("go").onclick=()=>location.reload();'
+    }));
+    res.writeHead(302, { location: '/approve?type=credential&rid=' + r.requestId, 'cache-control': 'no-store' });
+    res.end();
   });
 
   /* ------------------------------------------------------ 批准页 ---- */
