@@ -1,7 +1,7 @@
 ---
 name: mayfly
 version: 0.1.0
-description: 用 Mayfly 给云电脑、CI 和 Agent 发放短命凭据。当用户需要让 Claude Projects 云电脑、其他 Coding Agent 环境或自有 Linux 服务器访问企业 API / SaaS，但不愿把长期密钥放到这些机器上时使用；也用于在多个云环境之间共享凭据访问权、随时吊销、留下审计。触发词：Mayfly、短命凭据、凭据经纪、密钥不进云电脑、passkey 批准、临时 token、TTL 句柄。
+description: 用 Mayfly（中文名「浮钥」）给云电脑、CI 和 Agent 发放短命凭据。当用户需要让 Claude Projects 云电脑、其他 Coding Agent 环境或自有 Linux 服务器访问企业 API / SaaS，但不愿把长期密钥放到这些机器上时使用；也用于在多个云环境之间共享凭据访问权、随时吊销、留下审计。触发词：Mayfly、浮钥、短命凭据、凭据经纪、密钥不进云电脑、passkey 批准、临时 token、TTL 句柄。
 ---
 
 # Mayfly

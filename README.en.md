@@ -1,8 +1,8 @@
-# Mayfly
+# Mayfly · 浮钥
 
 [简体中文](README.md) ｜ [繁體中文](README.zh-TW.md) ｜ **English** ｜ [日本語](README.ja.md)
 
-> A mayfly lives a single day. The name is the design: credentials live for one TTL.
+> A mayfly lives a single day. The name is the design: credentials live for one TTL. In Chinese the project is called 浮钥 (fú yào) — "the floating key": one rises when needed, sinks when it is done.
 
 A broker that issues **short-lived credentials** to rented cloud desktops, CI runners, and your own Linux machines.
 
